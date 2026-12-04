@@ -9,7 +9,7 @@ namespace NumberedBookTitles
     public sealed class Strings
     {
         /// <summary>The tool's version: shown in the window title and reported to Paratext.</summary>
-        public const string ToolVersion = "1.1";
+        public const string ToolVersion = "1.2";
 
         public string MenuText;
         public string Title;

@@ -50,6 +50,7 @@ namespace NumberedBookTitles
         {
             get
             {
+                if (Loaded == null) Loaded = this;
                 var entry = new PluginMenuEntry(Strings.English().MenuText, OnMenuClicked, PluginMenuLocation.ScrTextTools);
                 entry.LocalizedTextNeeded += LocalizeMenuText;
                 yield return entry;
@@ -78,21 +79,30 @@ namespace NumberedBookTitles
         private void OnMenuClicked(IPluginHost host, IParatextChildState state)
         {
             Strings strings = Strings.For(UiLocale(host));
+            Exception error;
+            string problem = OpenFor(host, state != null ? state.Project : null, strings, out error);
+            if (problem != null) Report(host, strings, problem, error);
+        }
+
+        /// <summary>The instance Paratext loaded (the one whose menu entries it asked for): External.Open passes it to
+        /// the project API (CanEdit, RequestWriteLock), as the menu does.</summary>
+        internal static NumberedBookTitlesPlugin Loaded;
+
+        /// <summary>Opens (or brings to the front) the project's window. The menu and External.Open (Publication
+        /// Readiness) both come here. Null = opened, else the message to show.</summary>
+        internal string OpenFor(IPluginHost host, IProject project, Strings strings, out Exception error)
+        {
+            error = null;
             try
             {
-                IProject project = state != null ? state.Project : null;
-                if (project == null || project.IsResource)
-                {
-                    Report(host, strings, strings.OpenProjectFirst, null);
-                    return;
-                }
+                if (project == null || project.IsResource) return strings.OpenProjectFirst;
                 string id = project.ID ?? project.ShortName;
                 Form open;
                 if (OpenWindows.TryGetValue(id, out open) && !open.IsDisposed)
                 {
                     if (open.WindowState == FormWindowState.Minimized) open.WindowState = FormWindowState.Normal;
                     open.Activate();
-                    return;
+                    return null;
                 }
                 // Not modal, so the user can look at the text in Paratext beside the list.
                 var source = new ParatextBookSource(this, host, project, strings);
@@ -104,11 +114,13 @@ namespace NumberedBookTitles
                     form.Dispose();
                 };
                 form.Show();
+                return null;
             }
             catch (Exception ex)
             {
                 // Never let an error escape into Paratext.
-                Report(host, strings, string.Format(strings.Error, ex.Message), ex);
+                error = ex;
+                return string.Format(strings.Error, ex.Message);
             }
         }
 
@@ -226,6 +238,25 @@ namespace NumberedBookTitles
             }
             catch (Exception) { }
             return null;
+        }
+    }
+
+    /// <summary>For Publication Readiness (1.14): a double-click on the numbered book titles line there opens this window on the project, as
+    /// the Tools menu does. Found by reflection by assembly and type name; keep the signature.</summary>
+    public static class External
+    {
+        /// <summary>Null = opened, else why not (Publication Readiness shows it). arg is not used.</summary>
+        public static string Open(IPluginHost host, IProject project, string locale, string arg)
+        {
+            NumberedBookTitlesPlugin plugin = NumberedBookTitlesPlugin.Loaded ?? new NumberedBookTitlesPlugin();
+            Exception error;
+            string problem = plugin.OpenFor(host, project, Strings.For(locale), out error);
+            if (problem != null && host != null)
+            {
+                try { host.Log(plugin, problem + (error != null ? "\n" + error : "")); }
+                catch (Exception) { }
+            }
+            return problem;
         }
     }
 
