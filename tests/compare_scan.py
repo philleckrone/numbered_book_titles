@@ -41,7 +41,7 @@ def cms_rows(project):
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if p.returncode != 0:
         sys.stderr.write(p.stderr.decode('utf-8', 'replace')[-2000:])
-    path = os.path.join(project, 'TocExaminerReport.html')
+    path = os.path.join(project, 'shared', 'Reports', 'TocExaminerReport.html')
     if not os.path.exists(path):
         return None
     lines = io.open(path, encoding='utf-8').read().split('\n')
